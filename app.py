@@ -1,8 +1,9 @@
 import streamlit as st
 import pandas as pd
+import numpy as np
 import io
-import json
 import urllib.request
+from datetime import date, timedelta
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
 
@@ -57,17 +58,17 @@ st.markdown("""
     }
 
     div[data-testid="stWidgetLabel"] p {
-        font-size: 15px !important;
+        font-size: 14px !important;
         font-weight: 700 !important;
         color: #38bdf8 !important;
         margin-bottom: 6px !important;
     }
 
-    div[data-baseweb="input"], div[data-baseweb="select"] {
+    div[data-baseweb="input"], div[data-baseweb="select"], div[data-baseweb="datepicker"] > div {
         border-radius: 12px !important;
         background-color: #172554 !important;
         border: 2px solid #3b82f6 !important;
-        min-height: 52px !important;
+        min-height: 48px !important;
         box-shadow: 0 6px 16px rgba(59, 130, 246, 0.25) !important;
     }
     div[data-baseweb="input"]:focus-within, div[data-baseweb="select"]:focus-within {
@@ -75,12 +76,11 @@ st.markdown("""
         box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.4) !important;
     }
     div[data-baseweb="input"] input {
-        font-size: 16px !important;
+        font-size: 15px !important;
         font-weight: 600 !important;
         color: #ffffff !important;
     }
 
-    /* GİRİŞ EKRANI KUTUSU */
     div.stForm:has(input[aria-label*="Şifre"]) {
         max-width: 440px !important;
         width: 100% !important;
@@ -92,7 +92,6 @@ st.markdown("""
         box-shadow: 0 25px 50px rgba(0,0,0,0.7) !important;
     }
 
-    /* KAMPANYA YÖNETİMİ FORMU */
     div.stForm:not(:has(input[aria-label*="Şifre"])) {
         max-width: 100% !important;
         width: 100% !important;
@@ -100,16 +99,16 @@ st.markdown("""
         background: linear-gradient(145deg, #131f3b 0%, #0d1529 100%) !important;
         border: 2px solid rgba(56, 189, 248, 0.35) !important;
         border-radius: 20px !important;
-        padding: 30px !important;
+        padding: 25px !important;
         box-shadow: 0 20px 45px rgba(0,0,0,0.6) !important;
     }
 
     .stButton>button, div[data-testid="stPopover"]>button {
         border-radius: 12px !important;
         font-weight: 700 !important;
-        font-size: 16px !important;
-        height: 52px !important;
-        padding: 0 24px !important;
+        font-size: 15px !important;
+        height: 50px !important;
+        padding: 0 20px !important;
         transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1) !important;
         white-space: nowrap !important;
     }
@@ -137,6 +136,14 @@ st.markdown("""
         border-color: #38bdf8 !important;
     }
 
+    .action-add-btn > button {
+        background: linear-gradient(135deg, #059669 0%, #34d399 100%) !important;
+        color: #ffffff !important;
+        border: 2px solid #6ee7b7 !important;
+        box-shadow: 0 8px 25px rgba(16, 185, 129, 0.5) !important;
+        font-size: 16px !important;
+    }
+
     .brand-folder-btn > button {
         background: linear-gradient(145deg, #1e3a8a 0%, #0f172a 100%) !important;
         color: #38bdf8 !important;
@@ -160,37 +167,37 @@ st.markdown("""
         color: #ffffff !important;
     }
 
-    .save-box {
-        background: linear-gradient(145deg, #1e3a8a 0%, #0f172a 100%);
-        border: 2px solid rgba(56, 189, 248, 0.4);
-        border-radius: 18px;
-        padding: 28px;
-        margin-top: 30px;
-        box-shadow: 0 12px 35px rgba(0,0,0,0.5);
-    }
-
     div[data-testid="stMetric"] {
         background: linear-gradient(145deg, #1e3a8a 0%, #0f172a 100%) !important;
         border: 2px solid rgba(56, 189, 248, 0.4) !important;
         border-radius: 16px !important;
-        padding: 20px 24px !important;
+        padding: 18px 20px !important;
         box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4) !important;
     }
     div[data-testid="stMetricLabel"] {
-        font-size: 14px !important;
+        font-size: 13px !important;
         font-weight: 700 !important;
         color: #38bdf8 !important;
     }
     div[data-testid="stMetricValue"] {
-        font-size: 32px !important;
+        font-size: 28px !important;
         font-weight: 800 !important;
         color: #4ade80 !important;
+    }
+
+    .calc-preview-card {
+        background: linear-gradient(145deg, #064e3b 0%, #0f172a 100%);
+        border: 2px solid #34d399;
+        border-radius: 14px;
+        padding: 16px 20px;
+        margin: 12px 0 18px 0;
+        box-shadow: 0 8px 24px rgba(16, 185, 129, 0.25);
     }
 
     .table-responsive-box {
         width: 100%;
         overflow-x: auto;
-        margin: 22px 0 32px 0;
+        margin: 20px 0 28px 0;
         border: 2px solid rgba(56, 189, 248, 0.3);
         border-radius: 16px;
         background-color: #0f172a;
@@ -199,21 +206,21 @@ st.markdown("""
     .custom-ooh-table {
         width: 100%;
         border-collapse: collapse;
-        font-size: 15px;
+        font-size: 14px;
     }
     .custom-ooh-table th {
         background: linear-gradient(180deg, #1e3a8a 0%, #172554 100%);
         color: #38bdf8;
-        padding: 18px 16px;
+        padding: 15px 12px;
         text-align: center !important;
         vertical-align: middle;
         font-weight: 700;
-        font-size: 14.5px;
+        font-size: 13px;
         border-bottom: 2px solid #3b82f6;
         white-space: nowrap;
     }
     .custom-ooh-table td {
-        padding: 15px 16px;
+        padding: 13px 12px;
         text-align: center !important;
         vertical-align: middle;
         color: #f1f5f9;
@@ -233,22 +240,6 @@ st.markdown("""
         padding-top: 22px;
         border-top: 2px solid rgba(56, 189, 248, 0.2);
     }
-
-    .stApp { background: #0b1220 !important; color: #f1f5f9 !important; }
-    section[data-testid="stSidebar"] { background: #111c2e !important; }
-    .app-header h1 { background: none !important; -webkit-text-fill-color: #f8fafc !important; color: #f8fafc !important; }
-    div[data-testid="stWidgetLabel"] p { color: #e2e8f0 !important; }
-    div[data-baseweb="input"], div[data-baseweb="select"], div[data-baseweb="select"] > div { background: #17263b !important; color: #f8fafc !important; border-color: #526982 !important; box-shadow: none !important; }
-    div[data-baseweb="select"] * { color: #f8fafc !important; }
-    div[data-testid="stMetric"] { background: #152238 !important; border: 1px solid #425873 !important; border-top: 3px solid #38bdf8 !important; min-height: 120px; box-shadow: none !important; }
-    div[data-testid="stMetricLabel"] p { color: #e2e8f0 !important; }
-    div[data-testid="stMetricValue"] { color: #6ee7b7 !important; }
-    button[kind="primary"] { background: #087ea4 !important; color: white !important; border: 1px solid #38bdf8 !important; }
-    button[kind="secondary"] { background: #19283d !important; color: #f1f5f9 !important; border: 1px solid #425873 !important; }
-    .stButton>button { white-space: normal !important; }
-    .stButton>button:hover { transform: none !important; border-color: #38bdf8 !important; }
-    .custom-ooh-table th { background: #203650 !important; color: #e0f2fe !important; }
-    .custom-ooh-table td { border-bottom-color: #334155 !important; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -284,11 +275,20 @@ if not st.session_state.logged_in:
     login_form()
     st.stop()
 
-# --- 3. GOOGLE SHEETS ENTEGRASYONU ---
+# --- 2. 44 MÜŞTERİ MARKASI LİSTESİ ---
+MASTER_BRANDS = [
+    "BİM", "Casper", "Hayat", "Kumtel", "Muratbey", "Namet", "Maret", "Kale",
+    "File Market", "Kervan", "Kastamonu Entegre", "Biota", "Daikin", "Brita", "Doğanlar Holding",
+    "Paribu", "Koton", "Geberit", "Yolcu360", "Weber", "Saint-Gobain", "Pasifik Holding",
+    "Turna.com", "Herbalife", "Kopaş Kozmetik", "KFC", "Makarnam", "Pidem", "HD İskender",
+    "Yataş", "Burgan Bank", "Milhans", "Çizmeci Time", "Hayat Finans", "Demant", "Siemens",
+    "Pozitif", "Gloria Jean's", "Karnaval", "Bosch", "De'Longhi", "Braun", "Humm", "Evolvia"
+]
+
 GSHEET_ID = "19XUBd2QxMj9ObOkqhJp9Ie-hjCDk-A2RarpoxdDP5y0"
 GSHEET_XLSX_URL = f"https://docs.google.com/spreadsheets/d/{GSHEET_ID}/export?format=xlsx"
 
-# --- 4. SAYI BİÇİMLENDİRME VE ÖZEL İL SAYIMI YARDIMCILARI ---
+# --- 3. SAYI BİÇİMLENDİRME VE YARDIMCILAR ---
 def tr_tam_sayi(val):
     try:
         n = int(round(float(val)))
@@ -314,207 +314,262 @@ def format_periyod(val):
         return str(val)
 
 def temiz_sayi_al(val, default=0.0):
-    if pd.isna(val): return default
-    if isinstance(val, (int, float)): return float(val)
-    s = str(val).strip().replace('%', '')
-    if not s or s.lower() in ['nan', 'none']: return default
+    if pd.isna(val):
+        return default
+    if isinstance(val, (int, float, np.number)):
+        if pd.isna(val):
+            return default
+        return float(val)
+    s = str(val).strip().replace('%', '').replace('₺', '').strip()
+    if not s or s.lower() in ['nan', 'none', '']:
+        return default
     if '.' in s and ',' in s:
-        if s.rfind(',') > s.rfind('.'): s = s.replace('.', '').replace(',', '.')
-        else: s = s.replace(',', '')
-    elif ',' in s: s = s.replace(',', '.')
+        if s.rfind(',') > s.rfind('.'):
+            s = s.replace('.', '').replace(',', '.')
+        else:
+            s = s.replace(',', '')
+    elif ',' in s:
+        s = s.replace(',', '.')
     elif '.' in s:
         parts = s.split('.')
         if len(parts) == 2 and len(parts[1]) == 3 and parts[0].isdigit() and parts[1].isdigit():
             s = parts[0] + parts[1]
-    try: return float(s)
-    except: return default
-
-def tahmin_mecra(unite_str, il_str):
-    u = str(unite_str).lower()
-    i = str(il_str).lower()
-    if "starbuck" in u or "starbuck" in i:
-        return "Core Medya"
-    elif "macfit" in u or "mac fit" in u or "macfit" in i or "mac fit" in i:
-        return "Donanım Medya"
-    elif "üni" in u or "uni" in u or "üniversite" in u:
-        return "Üniversite Network"
-    elif "istanbul" in i:
-        return "İBB / Medya A.Ş."
-    elif "ankara" in i or "izmir" in i:
-        return "Kentvizyon"
-    return "Kentvizyon"
-
-STARBUCKS_ILLERI_SET = {
-    "İstanbul", "Ankara", "İzmir", "Bursa", "Antalya", "Adana", "Eskişehir", "Kocaeli", "Gaziantep", 
-    "Konya", "Mersin", "Muğla", "Aydın", "Denizli", "Samsun", "Kayseri", "Tekirdağ", "Balıkesir", 
-    "Trabzon", "Sakarya", "Çanakkale", "Hatay", "Manisa", "Afyonkarahisar", "Isparta", "Edirne", 
-    "Kütahya", "Sivas", "Malatya", "Kahramanmaraş", "Şanlıurfa", "Diyarbakır", "Zonguldak", "Yalova", 
-    "Bolu", "Düzce", "Ordu", "Rize"
-}
-
-MACFIT_ILLERI_SET = {
-    "İstanbul", "Ankara", "İzmir", "Bursa", "Antalya", "Adana", "Eskişehir", "Kocaeli", "Gaziantep", 
-    "Konya", "Mersin", "Muğla", "Aydın", "Denizli", "Samsun", "Kayseri", "Tekirdağ", "Balıkesir", 
-    "Sakarya", "Yalova"
-}
-
-UNI_ILLERI_SET = {
-    "İstanbul", "Ankara", "İzmir", "Bursa", "Antalya", "Eskişehir", "Konya", "Trabzon", "Erzurum"
-}
-
-def get_il_nufusu(il_adi, nufus_dict):
-    il_adi = str(il_adi).strip()
-    if "starbuck" in il_adi.lower():
-        return float(nufus_dict.get("Starbucks İlleri", 58150000))
-    elif "macfit" in il_adi.lower() or "mac fit" in il_adi.lower():
-        return float(nufus_dict.get("MacFit İlleri", 52274000))
-    elif "üni" in il_adi.lower() or "uni" in il_adi.lower():
-        return float(nufus_dict.get("Üni İlleri", 36462000))
-    elif "anadolu" in il_adi.lower():
-        val = float(nufus_dict.get("Anadolu İlleri", 719000))
-        return val if val > 0 else 719000.0
-    
-    val = float(nufus_dict.get(il_adi, 0))
-    if val <= 0:
-        val = float(nufus_dict.get("Anadolu İlleri", 719000))
-    return val if val > 0 else 719000.0
-
-def hesapla_net_kapsama_metrikleri(df, nufus_dict, tr_total_nufus):
-    if df is None or df.empty:
-        return 0, 0.0
-
-    kapsanan_tekil_iller = set()
-    ozel_ag_nufuslari = []
-    
-    for _, r in df.iterrows():
-        il_str = str(r.get('İl', '')).strip().lower()
-        unite_str = str(r.get('Ünite', '')).strip().lower()
-
-        if "starbuck" in il_str or "starbuck" in unite_str:
-            kapsanan_tekil_iller.update(STARBUCKS_ILLERI_SET)
-            ozel_ag_nufuslari.append(58150000)
-        elif "macfit" in il_str or "mac fit" in il_str or "macfit" in unite_str or "mac fit" in unite_str:
-            kapsanan_tekil_iller.update(MACFIT_ILLERI_SET)
-            ozel_ag_nufuslari.append(52274000)
-        elif "üni" in il_str or "uni" in il_str or "üniversite" in il_str or "üni" in unite_str or "uni" in unite_str:
-            kapsanan_tekil_iller.update(UNI_ILLERI_SET)
-            ozel_ag_nufuslari.append(36462000)
-        elif "anadolu" in il_str:
-            kapsanan_tekil_iller.add("Anadolu İlleri")
-        else:
-            kapsanan_tekil_iller.add(r['İl'])
-
-    toplam_il_sayisi = min(81, len(kapsanan_tekil_iller))
-    
-    net_nufus = 0
-    if ozel_ag_nufuslari and len(kapsanan_tekil_iller) <= 38:
-        net_nufus = max(ozel_ag_nufuslari)
-    else:
-        for il in kapsanan_tekil_iller:
-            net_nufus += get_il_nufusu(il, nufus_dict)
-    
-    maks_erisim_pct = min(100.0, round((net_nufus / tr_total_nufus) * 100, 1))
-    return toplam_il_sayisi, maks_erisim_pct
-
-# --- 5. EXCEL VERİ MOTORU ---
-@st.cache_data
-def yerel_exceli_yukle():
     try:
-        excel_path = "OUTDOOR.xlsx"
-        excel_obj = pd.ExcelFile(excel_path)
-        sheet = 'Günlük Gösterim Sayıları' if 'Günlük Gösterim Sayıları' in excel_obj.sheet_names else excel_obj.sheet_names[0]
-        df_raw = pd.read_excel(excel_path, sheet_name=sheet, header=None)
+        return float(s)
+    except:
+        return default
 
-        start_row = 1
-        for r in range(min(10, len(df_raw))):
-            b_val = str(df_raw.iloc[r, 1]).strip().lower() if df_raw.shape[1] > 1 else ""
-            c_val = str(df_raw.iloc[r, 2]).strip().lower() if df_raw.shape[1] > 2 else ""
-            if "il" in b_val or "ünite" in c_val or "unite" in c_val:
-                start_row = r + 1
-                break
+# --- 4. YENİ OUTDOOR.XLSX VERİ MOTORU ---
+@st.cache_data
+def yeni_outdoor_excel_yukle():
+    """
+    Yeni OUTDOOR.xlsx yapısını okur:
+    - 'Günlük Gösterim Sayıları' sayfasından:
+      B: İl, C: Kullanım, D: Ünite, E: Günlük Gösterim/Adet, F: Frekans, G: Network Adedi, H: Endeks
+      N: Mecra, P: İl (Nüfus), Q: Nüfus
+      T: Ünite (Süre tablosu), U: Baz Periyod, V: Kullanım Süresi (Gün)
+    - 'Bunu Dikkate Alma' sayfasındaki ek satırlarla birleştirir.
+    """
+    excel_path = "OUTDOOR.xlsx"
+    excel_obj = pd.ExcelFile(excel_path)
 
-        rows_data = []
-        for r in range(start_row, len(df_raw)):
-            il_val = str(df_raw.iloc[r, 1]).strip() if df_raw.shape[1] > 1 else ""
-            unite_val = str(df_raw.iloc[r, 2]).strip() if df_raw.shape[1] > 2 else ""
+    nufus_dict = {
+        "Türkiye": 86920168.0,
+        "Anadolu İlleri": 719000.0,
+        "Starbucks İlleri": 58150000.0,
+        "MacFit İlleri": 52274000.0,
+        "Üni İlleri": 36462000.0
+    }
+    sure_dict = {
+        "Durak Raket CLP": 7.0, "Billboard": 7.0, "Afiş Değiştiricili Megalight": 7.0,
+        "Megalight": 7.0, "Üst Geçit Alınlık": 15.0, "Giantboard": 10.0,
+        "Elektrik Direği Banner": 14.0, "Avm Dış Led Ekran": 7.0, "Dijital Raket": 7.0,
+        "Dijital Ekran": 7.0, "Toplu Taşıma Ekran": 7.0, "Tramvay Raket CLP": 7.0,
+        "Raket CLP": 7.0, "Otobüs Superback": 30.0, "Metrobüs Tam Kaplama": 90.0,
+        "Üniversite İçi Led Ekran": 7.0, "Üniversite Kantin İçi Ekran": 7.0,
+        "Mac Spor Salonu İçi Ekran": 7.0
+    }
+    mecra_set = {
+        "Kentvizyon", "İBB / Medya A.Ş.", "Donanım Medya", "Core Medya",
+        "Üniversite Network", "Allcity", "Panout", "Advertcity", "Panoffect",
+        "Urban", "Medya Atak", "MGS", "United", "123 Medya", "Ventus", "Vento", "Vendo"
+    }
+    kullanim_set = {"Poster", "Dijital", "Statik", "Giydirme"}
 
-            if not il_val or il_val.lower() in ['nan', 'none', '', 'il', 'i̇l'] or not unite_val or unite_val.lower() in ['nan', 'none', '', 'ünite', 'unite']:
+    rows_data = []
+
+    if "Günlük Gösterim Sayıları" in excel_obj.sheet_names:
+        df_gs = pd.read_excel(excel_path, sheet_name="Günlük Gösterim Sayıları", header=None)
+
+        # İl Nüfusları (P=15, Q=16) ve Ünite Kullanım Süreleri (T=19, V=21)
+        for r in range(2, len(df_gs)):
+            if df_gs.shape[1] > 16:
+                il_n = str(df_gs.iloc[r, 15]).strip() if pd.notna(df_gs.iloc[r, 15]) else ""
+                nuf_v = temiz_sayi_al(df_gs.iloc[r, 16], None)
+                if il_n and il_n.lower() != "nan" and nuf_v is not None and nuf_v > 0:
+                    nufus_dict[il_n] = nuf_v
+
+            if df_gs.shape[1] > 13:
+                mec_v = str(df_gs.iloc[r, 13]).strip() if pd.notna(df_gs.iloc[r, 13]) else ""
+                if mec_v and mec_v.lower() != "nan":
+                    mecra_set.add(mec_v)
+
+            if df_gs.shape[1] > 21:
+                u_s = str(df_gs.iloc[r, 19]).strip() if pd.notna(df_gs.iloc[r, 19]) else ""
+                s_v = temiz_sayi_al(df_gs.iloc[r, 21], None)
+                if u_s and u_s.lower() != "nan" and s_v is not None and s_v > 0:
+                    sure_dict[u_s] = s_v
+
+        # Ana tablo (B=1: İl, C=2: Kullanım, D=3: Ünite, E=4: Günlük Gösterim/Adet, F=5: Frekans, G=6: Network Adedi, H=7: Endeks)
+        for r in range(2, len(df_gs)):
+            il_val = str(df_gs.iloc[r, 1]).strip() if df_gs.shape[1] > 1 and pd.notna(df_gs.iloc[r, 1]) else ""
+            kul_val = str(df_gs.iloc[r, 2]).strip() if df_gs.shape[1] > 2 and pd.notna(df_gs.iloc[r, 2]) else "Poster"
+            uni_val = str(df_gs.iloc[r, 3]).strip() if df_gs.shape[1] > 3 and pd.notna(df_gs.iloc[r, 3]) else ""
+
+            if not il_val or il_val.lower() in ["nan", "none", ""] or not uni_val or uni_val.lower() in ["nan", "none", ""]:
                 continue
 
-            gost_val = temiz_sayi_al(df_raw.iloc[r, 3] if df_raw.shape[1] > 3 else 0, 0.0)
-            frek_val = temiz_sayi_al(df_raw.iloc[r, 4] if df_raw.shape[1] > 4 else 1, 1.0)
-            net_val = temiz_sayi_al(df_raw.iloc[r, 5] if df_raw.shape[1] > 5 else 100, 100.0)
-            endeks_raw = temiz_sayi_al(df_raw.iloc[r, 6] if df_raw.shape[1] > 6 else 1, 1.0)
-            endeks_val = endeks_raw / 100.0 if endeks_raw > 1.5 else endeks_raw
+            if kul_val and kul_val.lower() != "nan":
+                kullanim_set.add(kul_val)
+            else:
+                kul_val = "Poster"
+
+            gost_val = temiz_sayi_al(df_gs.iloc[r, 4] if df_gs.shape[1] > 4 else 0, 0.0)
+            frek_val = temiz_sayi_al(df_gs.iloc[r, 5] if df_gs.shape[1] > 5 else 1.0, 1.0)
+            net_val = temiz_sayi_al(df_gs.iloc[r, 6] if df_gs.shape[1] > 6 else 100, 100.0)
+            endeks_raw = temiz_sayi_al(df_gs.iloc[r, 7] if df_gs.shape[1] > 7 else 1.0, 1.0)
+            # Endeks yüzdesi: örn 1.0 -> %100, 117 -> %117, 1.17 -> %117
+            if endeks_raw <= 0:
+                endeks_pct = 100.0
+            elif endeks_raw <= 3.0:
+                endeks_pct = round(endeks_raw * 100.0, 1)
+            else:
+                endeks_pct = round(endeks_raw, 1)
 
             rows_data.append({
-                'İl': il_val,
-                'Ünite': unite_val,
-                'Günlük Gösterim': gost_val,
-                'Frekans': frek_val,
-                'Network Adedi': int(round(net_val)),
-                'Endeks': endeks_val
+                "İl": il_val,
+                "Kullanım": kul_val,
+                "Ünite": uni_val,
+                "Günlük Gösterim": gost_val,
+                "Frekans": frek_val,
+                "Network Adedi": max(1, int(round(net_val))),
+                "Endeks (%)": endeks_pct
             })
 
-        df_gost = pd.DataFrame(rows_data)
+    # 'Bunu Dikkate Alma' sayfasındaki ünite/il kombinasyonlarını da ekle (ör. Anadolu İlleri, Starbucks/MacFit/Üni ağları)
+    if "Bunu Dikkate Alma" in excel_obj.sheet_names:
+        df_bda = pd.read_excel(excel_path, sheet_name="Bunu Dikkate Alma", header=None)
+        mevcut_pairs = {(x["İl"], x["Ünite"]) for x in rows_data}
+        for r in range(2, len(df_bda)):
+            il_val = str(df_bda.iloc[r, 1]).strip() if df_bda.shape[1] > 1 and pd.notna(df_bda.iloc[r, 1]) else ""
+            uni_val = str(df_bda.iloc[r, 2]).strip() if df_bda.shape[1] > 2 and pd.notna(df_bda.iloc[r, 2]) else ""
+            if not il_val or il_val.lower() in ["nan", "none", ""] or not uni_val or uni_val.lower() in ["nan", "none", ""]:
+                continue
+            if (il_val, uni_val) in mevcut_pairs:
+                continue
 
-        nufus_dict = {
-            "İstanbul": 15754053, "Ankara": 5910320, "İzmir": 4504185, 
-            "Bursa": 3263011, "Antalya": 2777677, "Adana": 2274106, "Konya": 2320645,
-            "Gaziantep": 2185982, "Kocaeli": 2102907, "Mersin": 1938389, "Diyarbakır": 1818133,
-            "Hatay": 1544640, "Manisa": 1475716, "Kayseri": 1445495, "Samsun": 1377546,
-            "Balıkesir": 1273519, "Tekirdağ": 1167059, "Aydın": 1161702, "Van": 1127612,
-            "Trabzon": 824352, "Eskişehir": 915418, "Denizli": 1059082, "Sakarya": 1098115,
-            "Muğla": 1066736, "Türkiye": 86920168, "Starbucks İlleri": 58150000,
-            "MacFit İlleri": 52274000, "Üni İlleri": 36462000, "Anadolu İlleri": 719000
-        }
-        sure_dict = {
-            "Durak Raket CLP": 7, "Billboard": 7, "Afiş Değiştiricili Megalight": 7,
-            "Megalight": 7, "Üst Geçit Alınlık": 15, "Giantboard": 10,
-            "Elektrik Direği Banner": 14, "Avm Dış Led Ekran": 7, "Dijital Raket": 7,
-            "Dijital Ekran": 7, "Toplu Taşıma Ekran": 7, "Tramvay Raket CLP": 7, "Raket CLP": 7,
-            "Üni Ekran": 7, "Üniversite Ekran": 7, "Starbucks Kasa Arkası Ekran": 7,
-            "MacFit Ekran": 7
-        }
+            gost_val = temiz_sayi_al(df_bda.iloc[r, 3] if df_bda.shape[1] > 3 else 0, 0.0)
+            frek_val = temiz_sayi_al(df_bda.iloc[r, 4] if df_bda.shape[1] > 4 else 1.0, 1.0)
+            net_val = temiz_sayi_al(df_bda.iloc[r, 5] if df_bda.shape[1] > 5 else 100, 100.0)
+            endeks_raw = temiz_sayi_al(df_bda.iloc[r, 6] if df_bda.shape[1] > 6 else 1.0, 1.0)
+            if endeks_raw <= 0:
+                endeks_pct = 100.0
+            elif endeks_raw <= 3.0:
+                endeks_pct = round(endeks_raw * 100.0, 1)
+            else:
+                endeks_pct = round(endeks_raw, 1)
 
-        for c in range(5, df_raw.shape[1]):
-            col_txt = " ".join([str(v) for v in df_raw.iloc[:, c].dropna().values])
-            if "Nüfus" in col_txt:
-                for r in range(start_row - 1, len(df_raw)):
-                    il_c = str(df_raw.iloc[r, c-1] if c>=1 else "").strip()
-                    nuf_val = temiz_sayi_al(df_raw.iloc[r, c], None)
-                    if il_c and nuf_val is not None and il_c.lower() != 'nan' and nuf_val > 0:
-                        nufus_dict[il_c] = nuf_val
+            kul_guess = "Dijital" if any(k in uni_val.lower() for k in ["led", "ekran", "dijital"]) else "Poster"
+            rows_data.append({
+                "İl": il_val,
+                "Kullanım": kul_guess,
+                "Ünite": uni_val,
+                "Günlük Gösterim": gost_val,
+                "Frekans": frek_val,
+                "Network Adedi": max(1, int(round(net_val))),
+                "Endeks (%)": endeks_pct
+            })
+            mevcut_pairs.add((il_val, uni_val))
 
-            if "Kullanım Süresi" in col_txt or "Süre" in col_txt:
-                for r in range(start_row - 1, len(df_raw)):
-                    u_c = str(df_raw.iloc[r, c-2] if c>=2 else df_raw.iloc[r, c-1]).strip()
-                    sure_val = temiz_sayi_al(df_raw.iloc[r, c], None)
-                    if u_c and sure_val is not None and u_c.lower() != 'nan' and sure_val > 0:
-                        sure_dict[u_c] = sure_val
+    df_env = pd.DataFrame(rows_data)
+    tr_nufus = float(nufus_dict.get("Türkiye", 86920168.0))
+    return df_env, nufus_dict, sure_dict, sorted(list(mecra_set)), sorted(list(kullanim_set)), tr_nufus
 
-        tr_nufus = float(nufus_dict.get("Türkiye", 86920168))
-        if nufus_dict.get("Anadolu İlleri", 0) <= 0:
-            nufus_dict["Anadolu İlleri"] = 719000.0
+try:
+    df_env, nufus_dict, sure_dict, mecra_listesi, kullanim_listesi, TR_TOTAL_NUFUS = yeni_outdoor_excel_yukle()
+except Exception as e:
+    st.error(f"OUTDOOR.xlsx okuma hatası: {e}")
+    df_env, nufus_dict, sure_dict, mecra_listesi, kullanim_listesi, TR_TOTAL_NUFUS = pd.DataFrame(), {}, {}, ["Kentvizyon"], ["Poster"], 86920168.0
 
-        return df_gost, nufus_dict, sure_dict, tr_nufus
-    except Exception as e:
-        st.error(f"Excel Okuma Hatası (OUTDOOR.xlsx): {e}")
-        return None, {}, {}, 86920168
+# --- 5. HESAPLAMA FONKSİYONLARI (V2 ENDEKS YÜZDESİ DAHİL) ---
+def get_il_nufusu(il_adi):
+    il_adi = str(il_adi).strip()
+    if "starbuck" in il_adi.lower():
+        return float(nufus_dict.get("Starbucks İlleri", 58150000.0))
+    elif "macfit" in il_adi.lower() or "mac fit" in il_adi.lower():
+        return float(nufus_dict.get("MacFit İlleri", 52274000.0))
+    elif "üni" in il_adi.lower() or "uni" in il_adi.lower():
+        return float(nufus_dict.get("Üni İlleri", 36462000.0))
+    elif "anadolu" in il_adi.lower():
+        val = float(nufus_dict.get("Anadolu İlleri", 719000.0))
+        return val if val > 0 else 719000.0
+    val = float(nufus_dict.get(il_adi, 0.0))
+    if val <= 0:
+        val = float(nufus_dict.get("Anadolu İlleri", 719000.0))
+    return val if val > 0 else 719000.0
 
-df_gost, nufus_dict, sure_dict, TR_TOTAL_NUFUS = yerel_exceli_yukle()
+def hesapla_satir_metrikleri(il_adi, ana_unite, alt_unite, adet, periyod, gun, birim_fiyat, baski_butce, endeks_yuzde):
+    """
+    Hesaplama mantığı korunur; frekans formülüne Endeks Yüzdesi (endeks_yuzde / 100.0) eklenir.
+    Kiralama Bütçesi = Adet * Birim Fiyat * Periyod
+    Toplam Bütçe = Kiralama Bütçesi + Baskı Bütçesi
+    """
+    m_gost = df_env[(df_env["İl"] == il_adi) & (df_env["Ünite"] == ana_unite)]
+    if m_gost.empty:
+        m_gost = df_env[df_env["Ünite"] == ana_unite]
+
+    gunluk_gost = float(m_gost["Günlük Gösterim"].values[0]) if not m_gost.empty else 15000.0
+    baz_frekans = float(m_gost["Frekans"].values[0]) if not m_gost.empty else 10.0
+    network_adedi = float(m_gost["Network Adedi"].values[0]) if not m_gost.empty else 100.0
+
+    endeks_carpan = float(endeks_yuzde) / 100.0 if float(endeks_yuzde) > 0 else 1.0
+
+    if network_adedi > 0 and adet > 0 and periyod > 0:
+        dinamik_frekans = baz_frekans * ((float(adet) / network_adedi) ** 0.55) * endeks_carpan * (float(periyod) ** 0.80)
+    else:
+        dinamik_frekans = 0.0
+
+    il_nufus = get_il_nufusu(il_adi)
+    toplam_gosterim = gunluk_gost * float(gun) * float(adet)
+    erisim_kisi = (toplam_gosterim / dinamik_frekans) if dinamik_frekans > 0 else 0.0
+    erisim_pct_tr = (erisim_kisi / TR_TOTAL_NUFUS) * 100.0
+    grp_tr = (toplam_gosterim / TR_TOTAL_NUFUS) * 100.0
+
+    # Bütçe Formülleri
+    kiralama_butcesi = float(adet) * float(birim_fiyat) * float(periyod)
+    baski_butcesi_val = float(baski_butce)
+    toplam_butce = kiralama_butcesi + baski_butcesi_val
+
+    return {
+        "Toplam Gösterim": int(round(toplam_gosterim)),
+        "Frekans": float(round(dinamik_frekans, 2)),
+        "Erişim (Kişi)": int(round(erisim_kisi)),
+        "İl Nüfusu": int(round(il_nufus)),
+        "TR Nüfusu": int(round(TR_TOTAL_NUFUS)),
+        "TR Erişim %": float(round(erisim_pct_tr, 2)),
+        "TR GRP": float(round(grp_tr, 2)),
+        "Kiralama Bütçesi": float(round(kiralama_butcesi, 2)),
+        "Baskı Bütçesi": float(round(baski_butcesi_val, 2)),
+        "Toplam Bütçe": float(round(toplam_butce, 2))
+    }
+
+def hesapla_net_kapsama_metrikleri(df):
+    if df is None or df.empty:
+        return 0, 0.0
+    il_col = "İl" if "İl" in df.columns else ("Ünite (2)" if "Ünite (2)" in df.columns else None)
+    if not il_col:
+        return 0, 0.0
+    tekil_iller = {str(x).strip() for x in df[il_col].dropna().unique() if str(x).strip()}
+    toplam_il_sayisi = min(81, len(tekil_iller))
+    net_nufus = sum(get_il_nufusu(il) for il in tekil_iller)
+    maks_erisim_pct = min(100.0, round((net_nufus / TR_TOTAL_NUFUS) * 100.0, 1))
+    return toplam_il_sayisi, maks_erisim_pct
 
 # --- 6. SESSION STATE ---
 if "active_tab" not in st.session_state:
     st.session_state.active_tab = "simulasyon"
 
-if "sim_rows" not in st.session_state:
-    st.session_state.sim_rows = []
+if "plan_rows" not in st.session_state:
+    st.session_state.plan_rows = []
 
-if "sim_per" not in st.session_state:
-    st.session_state.sim_per = 1.0
-if "sim_sure" not in st.session_state:
-    st.session_state.sim_sure = 7
+if "arsiv_rows" not in st.session_state:
+    st.session_state.arsiv_rows = []
+
+if "selected_brand_folder" not in st.session_state:
+    st.session_state.selected_brand_folder = None
+
+if "selected_campaign_folder" not in st.session_state:
+    st.session_state.selected_campaign_folder = None
 
 # --- 7. YAN PANEL (SIDEBAR) ---
 st.sidebar.markdown(f"**Giriş Yapan:** `{st.session_state.username}`")
@@ -526,33 +581,49 @@ if st.sidebar.button("Çıkış Yap"):
 st.sidebar.markdown("---")
 st.sidebar.subheader("Sistem Ayarları")
 
-if st.sidebar.button("Excel Verisini Yenile", use_container_width=True):
+if st.sidebar.button("OUTDOOR.xlsx Verisini Yenile", use_container_width=True):
     st.cache_data.clear()
     st.rerun()
 
+genel_endeks_pct = st.sidebar.number_input(
+    "📈 Varsayılan Endeks (%):",
+    min_value=1.0,
+    max_value=500.0,
+    value=100.0,
+    step=1.0,
+    help="Frekans formülünde (Endeks % / 100) olarak çarpan uygulanır."
+)
+
 looker_url = st.sidebar.text_input(
-    "Looker Studio Harita Linki:",
+    "🗺️ Looker Studio Harita Linki:",
     placeholder="https://lookerstudio.google.com/embed/reporting/..."
 )
 
 st.sidebar.markdown("---")
 st.sidebar.caption("Geliştirici: İbrahim Özbek Arslan")
 
-# --- 8. RAPOR OLUŞTURMA YARDIMCILARI (EXCEL & HTML) ---
-def generate_excel_report(df_to_export, report_title, looker_link="", is_arsiv=False):
+# --- 8. EXCEL & HTML RAPOR ÜRETİCİLERİ (FORMÜLLÜ EXCEL) ---
+PLAN_DISPLAY_COLS = [
+    "Mecra", "Ünite", "Kullanım", "Ünite (İl/Bölge)", "Adet",
+    "Başlangıç Tarihi", "Bitiş Tarihi", "Periyod", "Gün",
+    "Birim Fiyat", "Kiralama Bütçesi", "Baskı Bütçesi", "Toplam Bütçe",
+    "Toplam Gösterim", "Frekans", "Erişim (Kişi)", "TR Erişim %", "TR GRP"
+]
+
+def generate_excel_report(df_to_export, report_title, looker_link=""):
     output = io.BytesIO()
     df_excel = df_to_export.copy()
-    
+
     if "TR Erişim %" in df_excel.columns:
         df_excel["TR Erişim %"] = df_excel["TR Erişim %"].apply(lambda v: temiz_sayi_al(v, 0.0) / 100.0)
 
-    df_excel["Toplam Bütçe (TL)"] = None
-    df_excel["CPR (TL)"] = None
-
-    toplam_adet = int(df_to_export["Adet"].sum())
-    toplam_gos = int(df_to_export["Toplam Gösterim"].sum())
-    toplam_grp = float(round(df_to_export["TR GRP"].sum(), 2))
-    kapsanan_il, maks_erisim = hesapla_net_kapsama_metrikleri(df_to_export, nufus_dict, TR_TOTAL_NUFUS)
+    toplam_adet = int(df_to_export["Adet"].sum()) if "Adet" in df_to_export.columns else 0
+    toplam_gos = int(df_to_export["Toplam Gösterim"].sum()) if "Toplam Gösterim" in df_to_export.columns else 0
+    toplam_grp = float(round(df_to_export["TR GRP"].sum(), 2)) if "TR GRP" in df_to_export.columns else 0.0
+    toplam_kiralama = float(round(df_to_export["Kiralama Bütçesi"].sum(), 2)) if "Kiralama Bütçesi" in df_to_export.columns else 0.0
+    toplam_baski = float(round(df_to_export["Baskı Bütçesi"].sum(), 2)) if "Baskı Bütçesi" in df_to_export.columns else 0.0
+    toplam_butce_genel = toplam_kiralama + toplam_baski
+    kapsanan_il, maks_erisim = hesapla_net_kapsama_metrikleri(df_to_export)
 
     with pd.ExcelWriter(output, engine='openpyxl') as writer:
         summary_df = pd.DataFrame([
@@ -561,592 +632,16 @@ def generate_excel_report(df_to_export, report_title, looker_link="", is_arsiv=F
             {"Metrik": "Toplam Adet", "Değer": toplam_adet},
             {"Metrik": "Toplam Gösterim", "Değer": toplam_gos},
             {"Metrik": "Toplam TR GRP", "Değer": toplam_grp},
+            {"Metrik": "Kiralama Bütçesi Toplamı", "Değer": toplam_kiralama},
+            {"Metrik": "Baskı Bütçesi Toplamı", "Değer": toplam_baski},
+            {"Metrik": "Genel Toplam Bütçe", "Değer": toplam_butce_genel},
             {"Metrik": "Kapsanan İl Sayısı", "Değer": f"{kapsanan_il} İl"},
             {"Metrik": "Maks. TR Erişimi", "Değer": float(round(maks_erisim / 100.0, 4))},
             {"Metrik": "Looker Studio Harita Linki", "Değer": str(looker_link) if looker_link else "Belirtilmedi"}
         ])
-        
+
         summary_df.to_excel(writer, sheet_name='Özet KPI', index=False)
         df_excel.to_excel(writer, sheet_name='Medya Planı', index=False)
-        
+
         wb = writer.book
-
-        header_fill = PatternFill(start_color="1E3A8A", end_color="1E3A8A", fill_type="solid")
-        header_font = Font(name="Segoe UI", size=11, bold=True, color="38BDF8")
-
-        total_fill = PatternFill(start_color="172554", end_color="172554", fill_type="solid")
-        total_font = Font(name="Segoe UI", size=11, bold=True, color="38BDF8")
-
-        alt_row_fill = PatternFill(start_color="F1F5F9", end_color="F1F5F9", fill_type="solid")
-        regular_font = Font(name="Segoe UI", size=10, color="0F172A")
-
-        center_align = Alignment(horizontal="center", vertical="center")
-        left_align = Alignment(horizontal="left", vertical="center")
-        
-        thin_border = Border(
-            left=Side(style='thin', color='CBD5E1'),
-            right=Side(style='thin', color='CBD5E1'),
-            top=Side(style='thin', color='CBD5E1'),
-            bottom=Side(style='thin', color='CBD5E1')
-        )
-        total_border = Border(
-            top=Side(style='medium', color='38BDF8'),
-            bottom=Side(style='double', color='38BDF8'),
-            left=Side(style='thin', color='CBD5E1'),
-            right=Side(style='thin', color='CBD5E1')
-        )
-        
-        ws_sum = wb['Özet KPI']
-        for row_idx, row in enumerate(ws_sum.iter_rows(), start=1):
-            for cell in row:
-                cell.border = thin_border
-                cell.font = regular_font
-                cell.alignment = left_align
-                if row_idx > 1 and row_idx % 2 == 0:
-                    cell.fill = alt_row_fill
-
-        for cell in ws_sum[1]:
-            cell.fill = header_fill
-            cell.font = header_font
-            cell.alignment = center_align
-
-        for r in range(2, ws_sum.max_row + 1):
-            lbl = str(ws_sum.cell(row=r, column=1).value or '').strip()
-            val_cell = ws_sum.cell(row=r, column=2)
-            if lbl == "Toplam Adet":
-                val_cell.number_format = '#,##0'
-            elif lbl == "Toplam Gösterim":
-                val_cell.number_format = '#,##0'
-            elif lbl == "Toplam TR GRP":
-                val_cell.number_format = '#,##0.00'
-            elif lbl == "Maks. TR Erişimi":
-                val_cell.value = float(round(maks_erisim / 100.0, 4))
-                val_cell.number_format = '0.0%'
-        
-        ws_plan = wb['Medya Planı']
-        col_names = [cell.value for cell in ws_plan[1]]
-        last_row = ws_plan.max_row
-
-        grp_col_letter = get_column_letter(col_names.index("TR GRP") + 1)
-        butce_col_letter = get_column_letter(col_names.index("Toplam Bütçe (TL)") + 1)
-
-        for row in range(2, last_row + 1):
-            is_alt = (row % 2 == 0)
-            for col_idx, col_name in enumerate(col_names, start=1):
-                cell = ws_plan.cell(row=row, column=col_idx)
-                cell.border = thin_border
-                cell.font = regular_font
-                cell.alignment = center_align
-                if is_alt:
-                    cell.fill = alt_row_fill
-
-                if col_name in ["Adet", "Toplam Gösterim", "Erişim (Kişi)", "İl Nüfusu", "TR Nüfusu"]:
-                    cell.number_format = '#,##0'
-                elif col_name in ["Frekans", "TR GRP"]:
-                    cell.number_format = '#,##0.00'
-                elif col_name in ["TR Erişim %"]:
-                    cell.number_format = '0.00%'
-                elif col_name == "Toplam Bütçe (TL)":
-                    cell.number_format = '#,##0 ₺'
-                elif col_name == "CPR (TL)":
-                    cell.value = f'=IFERROR({butce_col_letter}{row}/{grp_col_letter}{row}, 0)'
-                    cell.number_format = '#,##0.00 ₺'
-
-        for cell in ws_plan[1]:
-            cell.fill = header_fill
-            cell.font = header_font
-            cell.alignment = center_align
-
-        tot_row = last_row + 1
-        ws_plan.cell(row=tot_row, column=1, value="GENEL TOPLAM")
-        for col_idx, col_name in enumerate(col_names, start=1):
-            cell = ws_plan.cell(row=tot_row, column=col_idx)
-            cell.fill = total_fill
-            cell.font = total_font
-            cell.border = total_border
-            cell.alignment = center_align
-            if col_name == "Adet":
-                cell.value = toplam_adet
-                cell.number_format = '#,##0'
-            elif col_name == "Toplam Gösterim":
-                cell.value = toplam_gos
-                cell.number_format = '#,##0'
-            elif col_name == "TR GRP":
-                cell.value = toplam_grp
-                cell.number_format = '#,##0.00'
-            elif col_name == "Toplam Bütçe (TL)":
-                cell.value = f'=SUM({butce_col_letter}2:{butce_col_letter}{last_row})'
-                cell.number_format = '#,##0 ₺'
-            elif col_name == "CPR (TL)":
-                cell.value = f'=IFERROR({butce_col_letter}{tot_row}/{grp_col_letter}{tot_row}, 0)'
-                cell.number_format = '#,##0.00 ₺'
-
-        for ws in [ws_sum, ws_plan]:
-            for col in ws.columns:
-                max_len = max(len(str(cell.value or '')) for cell in col)
-                col_letter = get_column_letter(col[0].column)
-                ws.column_dimensions[col_letter].width = max(max_len + 4, 13)
-
-    return output.getvalue()
-
-def generate_html_report(df_to_export, report_title, include_looker=False, is_arsiv=False):
-    toplam_adet = df_to_export["Adet"].sum()
-    toplam_gos = df_to_export["Toplam Gösterim"].sum()
-    toplam_grp = round(df_to_export["TR GRP"].sum(), 2)
-    kapsanan_il, maks_erisim = hesapla_net_kapsama_metrikleri(df_to_export, nufus_dict, TR_TOTAL_NUFUS)
-
-    if is_arsiv:
-        table_headers = "<th>Yıl</th><th>Dönem</th><th>Marka</th><th>Kampanya</th><th>Mecra</th><th>Ünite</th><th>İl</th><th>Süre (Gün)</th><th>Periyod</th><th>Adet</th><th>Toplam Gösterim</th><th>Frekans</th><th>Erişim (Kişi)</th><th>İl Nüfusu</th><th>TR Nüfusu</th><th>TR Erişim %</th><th>TR GRP</th>"
-        rows_list = []
-        for _, r in df_to_export.iterrows():
-            rows_list.append(f"<tr><td>{r['Yıl']}</td><td>{r['Dönem (Ay)']}</td><td>{r['Marka']}</td><td>{r['Kampanya Adı']}</td><td>{r['Mecra Adı']}</td><td>{r['Ünite']}</td><td>{r['İl']}</td><td>{r['Süre (Gün)']}</td><td>{r['Periyod']}</td><td>{tr_tam_sayi(r['Adet'])}</td><td>{tr_tam_sayi(r['Toplam Gösterim'])}</td><td>{tr_ondalik(r['Frekans'], 1)}</td><td>{tr_tam_sayi(r['Erişim (Kişi)'])}</td><td>{tr_tam_sayi(r['İl Nüfusu'])}</td><td>{tr_tam_sayi(r['TR Nüfusu'])}</td><td>%{tr_ondalik(r['TR Erişim %'], 2)}</td><td>{tr_ondalik(r['TR GRP'], 2)}</td></tr>")
-        table_rows_html = "".join(rows_list)
-        footer_html = f"<tfoot><tr><td colspan='9' style='text-align:right; padding-right:15px;'>GENEL TOPLAM:</td><td>{tr_tam_sayi(toplam_adet)}</td><td>{tr_tam_sayi(toplam_gos)}</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>{tr_ondalik(toplam_grp, 2)}</td></tr></tfoot>"
-    else:
-        table_headers = "<th>Ünite</th><th>İl</th><th>Süre (Gün)</th><th>Periyod</th><th>Adet</th><th>Toplam Gösterim</th><th>Frekans</th><th>Erişim (Kişi)</th><th>İl Nüfusu</th><th>TR Nüfusu</th><th>TR Erişim %</th><th>TR GRP</th>"
-        rows_list = []
-        for _, r in df_to_export.iterrows():
-            rows_list.append(f"<tr><td>{r['Ünite']}</td><td>{r['İl']}</td><td>{r['Süre (Gün)']}</td><td>{r['Periyod']}</td><td>{tr_tam_sayi(r['Adet'])}</td><td>{tr_tam_sayi(r['Toplam Gösterim'])}</td><td>{tr_ondalik(r['Frekans'], 1)}</td><td>{tr_tam_sayi(r['Erişim (Kişi)'])}</td><td>{tr_tam_sayi(r['İl Nüfusu'])}</td><td>{tr_tam_sayi(r['TR Nüfusu'])}</td><td>%{tr_ondalik(r['TR Erişim %'], 2)}</td><td>{tr_ondalik(r['TR GRP'], 2)}</td></tr>")
-        table_rows_html = "".join(rows_list)
-        footer_html = f"<tfoot><tr><td colspan='4' style='text-align:right; padding-right:15px;'>GENEL TOPLAM:</td><td>{tr_tam_sayi(toplam_adet)}</td><td>{tr_tam_sayi(toplam_gos)}</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>{tr_ondalik(toplam_grp, 2)}</td></tr></tfoot>"
-
-    looker_section = ""
-    if include_looker and looker_url:
-        looker_section = f"""<div style="margin-top: 30px; background: #172554; border: 1.5px solid #3b82f6; border-radius: 12px; padding: 20px;"><h3 style="color: #38bdf8; margin-bottom: 15px;">Kampanya Harita ve Lokasyon Paneli</h3><iframe src="{looker_url}" width="100%" height="560" frameborder="0" style="border:0; border-radius: 8px;" allowfullscreen></iframe></div>"""
-
-    return f"""<!DOCTYPE html>
-<html lang="tr">
-<head>
-    <meta charset="UTF-8">
-    <title>{report_title}</title>
-    <style>
-        body {{ background-color: #030712; color: #e2e8f0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; padding: 30px; line-height: 1.5; }}
-        .kpi-grid {{ display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin-bottom: 25px; }}
-        .kpi-card {{ background: #172554; border: 1.5px solid #3b82f6; border-radius: 12px; padding: 20px; text-align: center; }}
-        table {{ width: 100%; border-collapse: collapse; text-align: center; font-size: 13px; margin-top: 20px; }}
-        th {{ background: #1e3a8a; color: #38bdf8; padding: 12px; border: 1px solid #3b82f6; text-align: center; }}
-        td {{ padding: 10px; border: 1px solid #1e3a8a; color: #cbd5e1; text-align: center; }}
-        tr:nth-child(even) {{ background: rgba(56, 189, 248, 0.03); }}
-        tfoot td {{ background: #172554; color: #38bdf8; font-weight: bold; border-top: 2px solid #38bdf8; }}
-        .footer-note {{ text-align: center; color: #94a3b8; font-size: 13px; margin-top: 40px; padding-top: 20px; border-top: 1px solid #1e3a8a; }}
-    </style>
-</head>
-<body>
-    <h1 style="color: #f1f5f9;">{report_title}</h1>
-    <div class="kpi-grid">
-        <div class="kpi-card"><div style="font-size: 12px; color: #94a3b8;">TOPLAM GÖSTERİM</div><div style="font-size: 24px; font-weight: bold; color: #4ade80;">{tr_tam_sayi(toplam_gos)}</div></div>
-        <div class="kpi-card"><div style="font-size: 12px; color: #94a3b8;">TOPLAM TR GRP</div><div style="font-size: 24px; font-weight: bold; color: #38bdf8;">{tr_ondalik(toplam_grp, 2)}</div></div>
-        <div class="kpi-card"><div style="font-size: 12px; color: #94a3b8;">KAPSASANAN İL</div><div style="font-size: 24px; font-weight: bold; color: #c084fc;">{kapsanan_il} İl</div></div>
-        <div class="kpi-card"><div style="font-size: 12px; color: #94a3b8;">MAKS. TR ERİŞİMİ</div><div style="font-size: 24px; font-weight: bold; color: #facc15;">%{tr_ondalik(maks_erisim, 1)}</div></div>
-    </div>
-    <table>
-        <thead><tr>{table_headers}</tr></thead>
-        <tbody>{table_rows_html}</tbody>
-        {footer_html}
-    </table>
-    {looker_section}
-    <div class="footer-note">CAFAS verileri dikkate alınarak geliştirilmiştir.</div>
-</body>
-</html>"""
-
-# --- 9. GOOGLE SHEETS SÜTUN TABANLI NETWORK AYRIŞTIRMA MOTORU (GÜVENLİ) ---
-@st.cache_data(ttl=300)
-def fetch_and_split_networks():
-    try:
-        req = urllib.request.Request(GSHEET_XLSX_URL, headers={'User-Agent': 'Mozilla/5.0'})
-        with urllib.request.urlopen(req) as resp:
-            xlsx_bytes = resp.read()
-            excel_file = pd.ExcelFile(io.BytesIO(xlsx_bytes))
-            
-            sheet_name = excel_file.sheet_names[0]
-            df_full = pd.read_excel(excel_file, sheet_name=sheet_name)
-            
-            df_full.columns = [str(c).strip() for c in df_full.columns]
-            
-            target_col = None
-            for col in df_full.columns:
-                c_low = col.lower()
-                if "network" in c_low or "mecra" in c_low or "paket" in c_low or "grup" in c_low:
-                    target_col = col
-                    break
-            
-            if not target_col:
-                for col in df_full.columns:
-                    if "ünite" in col.lower() or "unite" in col.lower():
-                        target_col = col
-                        break
-            if not target_col and len(df_full.columns) > 1:
-                target_col = df_full.columns[0]
-                
-            networks_dict = {}
-            if target_col:
-                unique_nets = df_full[target_col].dropna().unique()
-                for net in unique_nets:
-                    net_str = str(net).strip()
-                    if net_str and net_str.lower() not in ['nan', 'none', '', 'toplam']:
-                        sub_df = df_full[df_full[target_col] == net].copy()
-                        networks_dict[net_str] = sub_df
-            else:
-                networks_dict["Tüm Envanter"] = df_full
-                
-            return networks_dict, target_col
-    except Exception as e:
-        return {}, None
-
-def generate_custom_multi_network_excel(selected_networks_dict):
-    output = io.BytesIO()
-    with pd.ExcelWriter(output, engine='openpyxl') as writer:
-        for net_name, df_net in selected_networks_dict.items():
-            valid_sheet_title = str(net_name)[:31].replace(":", "").replace("/", "").replace("\\", "").replace("?", "").replace("*", "").replace("[", "").replace("]", "")
-            if not valid_sheet_title: valid_sheet_title = "Network"
-            df_net.to_excel(writer, sheet_name=valid_sheet_title, index=False)
-            
-            wb = writer.book
-            ws = wb[valid_sheet_title]
-            
-            header_fill = PatternFill(start_color="1E3A8A", end_color="1E3A8A", fill_type="solid")
-            header_font = Font(name="Segoe UI", size=11, bold=True, color="38BDF8")
-            thin_border = Border(
-                left=Side(style='thin', color='CBD5E1'),
-                right=Side(style='thin', color='CBD5E1'),
-                top=Side(style='thin', color='CBD5E1'),
-                bottom=Side(style='thin', color='CBD5E1')
-            )
-            
-            for cell in ws[1]:
-                cell.fill = header_fill
-                cell.font = header_font
-                cell.alignment = Alignment(horizontal="center", vertical="center")
-                
-            for row in ws.iter_rows(min_row=2):
-                for cell in row:
-                    cell.border = thin_border
-                    cell.alignment = Alignment(horizontal="center", vertical="center")
-                    
-            for col in ws.columns:
-                max_len = max(len(str(cell.value or '')) for cell in col)
-                col_letter = get_column_letter(col[0].column)
-                ws.column_dimensions[col_letter].width = max(max_len + 4, 12)
-                
-    return output.getvalue()
-
-# --- 10. ÜST MENÜ & BAŞLIK ---
-st.markdown("""
-<div class="app-header">
-    <h1>OOH PLANLAMA & SİMÜLASYON MERKEZİ</h1>
-</div>
-""", unsafe_allow_html=True)
-
-if st.session_state.active_tab not in ("simulasyon", "ornekler", "teknik"):
-    st.session_state.active_tab = "simulasyon"
-for col, (key, label) in zip(st.columns(3), [
-    ("simulasyon", "Anlık Hesaplama & Simülatör"),
-    ("ornekler", "Yer Listeleri"),
-    ("teknik", "Teknik Bilgiler")
-]):
-    if col.button(label, key=f"nav_{key}", type="primary" if st.session_state.active_tab == key else "secondary", use_container_width=True):
-        st.session_state.active_tab = key
-        st.rerun()
-st.divider()
-
-# ==========================================
-# 1. SEKME: ANLIK HESAPLAMA & SİMÜLATÖR
-# ==========================================
-if st.session_state.active_tab == "simulasyon":
-    if df_gost is not None and not df_gost.empty:
-        st.markdown("<h4 style='color: #38bdf8; font-weight: 700; font-size: 17px; margin-bottom: 14px;'>YENİ KAMPANYA SİMÜLASYONU</h4>", unsafe_allow_html=True)
-
-        st.markdown("### Konum Kalitesi & Gösterim Endeksi")
-        idx_col, multiplier_col = st.columns([3, 1])
-        with idx_col:
-            konum_endeksi = st.slider("Konum endeksi (%)", 10, 150, 100, 5, key="konum_endeksi")
-        multiplier_col.metric("Gösterim çarpanı", f"{konum_endeksi / 100:.2f}x")
-        st.caption("%100 = Excel'deki orijinal gösterim. Yalnızca yeni satırlara uygulanır; frekans formülü değişmez.")
-        st.markdown("### Kampanya parametreleri")
-        col_il, col_unite, col_per, col_sure, col_adet = st.columns([2.2, 2.2, 1.2, 1.2, 1.2])
-        
-        with col_il:
-            il_listesi = sorted(list(set(df_gost['İl'].tolist())))
-            
-            def on_sim_il_change():
-                sec_il = st.session_state.sim_il_select
-                uniteler_yeni = sorted(list(set(df_gost[df_gost['İl'] == sec_il]['Ünite'].tolist())))
-                if uniteler_yeni:
-                    ilk_unite = uniteler_yeni[0]
-                    b = sure_dict.get(ilk_unite, 7.0)
-                    st.session_state.sim_sure = int(round(b * st.session_state.sim_per))
-                    row_match = df_gost[(df_gost['İl'] == sec_il) & (df_gost['Ünite'] == ilk_unite)]
-                    if not row_match.empty:
-                        st.session_state.sim_adet_input = int(row_match['Network Adedi'].values[0])
-
-            secilen_il = st.selectbox("İl Seçin:", il_listesi, key="sim_il_select", on_change=on_sim_il_change)
-
-        with col_unite:
-            uniteler = sorted(list(set(df_gost[df_gost['İl'] == secilen_il]['Ünite'].tolist())))
-            
-            def on_sim_unite_change():
-                u = st.session_state.sim_unite_select
-                b = sure_dict.get(u, 7.0)
-                st.session_state.sim_sure = int(round(b * st.session_state.sim_per))
-                
-                row_match = df_gost[(df_gost['İl'] == st.session_state.sim_il_select) & (df_gost['Ünite'] == u)]
-                if not row_match.empty:
-                    st.session_state.sim_adet_input = int(row_match['Network Adedi'].values[0])
-
-            secilen_unite = st.selectbox("Ünite Seçin:", uniteler, key="sim_unite_select", on_change=on_sim_unite_change)
-            baz_sure = sure_dict.get(secilen_unite, 7.0)
-
-            current_net_row = df_gost[(df_gost['İl'] == secilen_il) & (df_gost['Ünite'] == secilen_unite)]
-            current_net_adet = int(current_net_row['Network Adedi'].values[0]) if not current_net_row.empty else 100
-
-        def update_from_per():
-            p = st.session_state.sim_per
-            st.session_state.sim_sure = int(round(baz_sure * p))
-
-        def update_from_sure():
-            s = st.session_state.sim_sure
-            st.session_state.sim_per = round(s / baz_sure, 2) if baz_sure > 0 else 1.0
-
-        with col_per:
-            st.number_input(
-                "Periyod:",
-                min_value=0.1,
-                max_value=20.0,
-                step=0.1,
-                key="sim_per",
-                on_change=update_from_per
-            )
-
-        with col_sure:
-            st.number_input(
-                "Süre (Gün):",
-                min_value=1,
-                step=1,
-                key="sim_sure",
-                on_change=update_from_sure
-            )
-
-        with col_adet:
-            if "sim_adet_input" not in st.session_state:
-                st.session_state.sim_adet_input = current_net_adet
-            adet_val = st.number_input("Adet:", min_value=1, value=int(st.session_state.sim_adet_input), step=1, key="sim_adet_input")
-
-        periyod_val = st.session_state.sim_per
-        sure_val = st.session_state.sim_sure
-
-        base_preview = float(current_net_row['Günlük Gösterim'].values[0]) if not current_net_row.empty else 0.0
-        indexed_preview = base_preview * konum_endeksi / 100
-        st.markdown("### Anlık gösterim önizlemesi")
-        m1, m2, m3 = st.columns(3)
-        m1.metric("Baz günlük gösterim / ünite", tr_tam_sayi(base_preview))
-        m2.metric("Endeksli günlük gösterim / ünite", tr_tam_sayi(indexed_preview))
-        m3.metric("Tahmini toplam gösterim", tr_tam_sayi(indexed_preview * sure_val * adet_val))
-        ekle_tiklandi = st.button("Simülasyon Satırını Plana Ekle", key="sim_add_row_btn", type="primary", use_container_width=True)
-
-        if ekle_tiklandi:
-            m_gost = df_gost[(df_gost['İl'] == secilen_il) & (df_gost['Ünite'] == secilen_unite)]
-            gunluk_gost = float(m_gost['Günlük Gösterim'].values[0]) if not m_gost.empty else 0.0
-            baz_frekans = float(m_gost['Frekans'].values[0]) if not m_gost.empty else 1.0
-            network_adedi = float(m_gost['Network Adedi'].values[0]) if not m_gost.empty else 100.0
-            endeks = float(m_gost['Endeks'].values[0]) if not m_gost.empty else 1.0
-
-            if network_adedi > 0 and adet_val > 0 and periyod_val > 0:
-                dinamik_frekans = baz_frekans * ((adet_val / network_adedi) ** 0.55) * endeks * (periyod_val ** 0.80)
-            else:
-                dinamik_frekans = 0.0
-
-            il_nufus = get_il_nufusu(secilen_il, nufus_dict)
-            toplam_gosterim = gunluk_gost * sure_val * adet_val * konum_endeksi / 100
-            erisim_kisi = (toplam_gosterim / dinamik_frekans) if dinamik_frekans > 0 else 0
-            erisim_pct_tr = (erisim_kisi / TR_TOTAL_NUFUS) * 100
-            grp_tr = (toplam_gosterim / TR_TOTAL_NUFUS) * 100
-
-            st.session_state.sim_rows.append({
-                "Ünite": secilen_unite,
-                "İl": secilen_il,
-                "Süre (Gün)": int(sure_val),
-                "Periyod": format_periyod(periyod_val),
-                "Adet": int(adet_val),
-                "Toplam Gösterim": int(toplam_gosterim),
-                "Frekans": float(round(dinamik_frekans, 1)),
-                "Erişim (Kişi)": int(erisim_kisi),
-                "İl Nüfusu": int(il_nufus),
-                "TR Nüfusu": int(TR_TOTAL_NUFUS),
-                "TR Erişim %": float(round(erisim_pct_tr, 2)),
-                "TR GRP": float(round(grp_tr, 2))
-            })
-            st.rerun()
-
-        if st.session_state.sim_rows:
-            df_sim = pd.DataFrame(st.session_state.sim_rows)
-            st.markdown("<div style='height: 18px;'></div>", unsafe_allow_html=True)
-            kpi1, kpi2, kpi3, kpi4 = st.columns(4)
-            toplam_gos = df_sim["Toplam Gösterim"].sum()
-            toplam_grp = round(df_sim["TR GRP"].sum(), 2)
-            kapsanan_il, maks_erisim = hesapla_net_kapsama_metrikleri(df_sim, nufus_dict, TR_TOTAL_NUFUS)
-
-            kpi1.metric("Toplam Gösterim", tr_tam_sayi(toplam_gos))
-            kpi2.metric("Toplam TR GRP", tr_ondalik(toplam_grp, 2))
-            kpi3.metric("Maks. TR Erişimi", f"%{tr_ondalik(maks_erisim, 1)}")
-            kpi4.metric("Kapsanan İl Sayısı", f"{kapsanan_il} İl")
-
-            rows_html = "".join([
-                f"<tr><td>{r['Ünite']}</td><td>{r['İl']}</td><td>{r['Süre (Gün)']}</td><td>{r['Periyod']}</td><td>{tr_tam_sayi(r['Adet'])}</td><td>{tr_tam_sayi(r['Toplam Gösterim'])}</td><td>{tr_ondalik(r['Frekans'], 1)}</td><td>{tr_tam_sayi(r['Erişim (Kişi)'])}</td><td>{tr_tam_sayi(r['İl Nüfusu'])}</td><td>{tr_tam_sayi(r['TR Nüfusu'])}</td><td>%{tr_ondalik(r['TR Erişim %'], 2)}</td><td>{tr_ondalik(r['TR GRP'], 2)}</td></tr>"
-                for _, r in df_sim.iterrows()
-            ])
-            
-            table_markup = f"""<div class="table-responsive-box"><table class="custom-ooh-table"><thead><tr><th>Ünite</th><th>İl</th><th>Süre (Gün)</th><th>Periyod</th><th>Adet</th><th>Toplam Gösterim</th><th>Frekans</th><th>Erişim (Kişi)</th><th>İl Nüfusu</th><th>TR Nüfusu</th><th>TR Erişim %</th><th>TR GRP</th></tr></thead><tbody>{rows_html}</tbody></table></div>"""
-            st.markdown(table_markup, unsafe_allow_html=True)
-
-            col_s1, col_s2, col_s3, col_s4, col_s5 = st.columns([1, 1.2, 1, 1.2, 1.5])
-            with col_s1:
-                if st.button("Son Satırı Sil", key="sim_del_last", use_container_width=True):
-                    if st.session_state.sim_rows:
-                        st.session_state.sim_rows.pop()
-                        st.rerun()
-            with col_s2:
-                with st.popover("Seçili Satırı Sil", use_container_width=True):
-                    silinecek_sim_idx = st.selectbox(
-                        "Silinecek Satır No:",
-                        range(len(st.session_state.sim_rows)),
-                        key="sim_del_select",
-                        format_func=lambda i: f"Satır {i+1}: {st.session_state.sim_rows[i]['Ünite']} ({st.session_state.sim_rows[i]['İl']})"
-                    )
-                    if st.button("Bu Satırı Sil", key="sim_del_btn", type="primary", use_container_width=True):
-                        st.session_state.sim_rows.pop(silinecek_sim_idx)
-                        st.rerun()
-            with col_s3:
-                if st.button("Tümünü Temizle", key="sim_clear_all", use_container_width=True):
-                    st.session_state.sim_rows = []
-                    st.rerun()
-            with col_s4:
-                sim_html = generate_html_report(df_sim, "OOH Medya Simülasyon Raporu", include_looker=False, is_arsiv=False)
-                st.download_button(
-                    label="HTML Raporu Al",
-                    data=sim_html,
-                    file_name="OOH_Simulasyon_Raporu.html",
-                    mime="text/html",
-                    use_container_width=True
-                )
-            with col_s5:
-                sim_excel = generate_excel_report(df_sim, "OOH Medya Simülasyon Raporu", looker_link=looker_url, is_arsiv=False)
-                st.download_button(
-                    label="Excel Raporu Al",
-                    data=sim_excel,
-                    file_name="OOH_Simulasyon_Raporu.xlsx",
-                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    use_container_width=True
-                )
-
-# --- 4. SEKME: ÖRNEK LİSTELER (KUTUCUKLU TİKLEME & İNDİRME) ---
-elif st.session_state.active_tab == "ornekler":
-    st.markdown("<h4 style='color: #38bdf8; font-weight: 700; font-size: 18px; margin-bottom: 8px;'>YER LİSTELERİ & NETWORK ENVANTERİ</h4>", unsafe_allow_html=True)
-    st.markdown("<p style='color: #cbd5e1; font-size: 14.5px; margin-bottom: 20px;'>İndirmek istediğiniz Network'lerin solundaki kutucukları işaretleyip tek tıkla Excel formatında indirebilirsiniz:</p>", unsafe_allow_html=True)
-
-    networks_dict, network_col_name = fetch_and_split_networks()
-
-    if not networks_dict:
-        st.warning("E-Tablo verisi şu anda doğrudan okunamadı veya bağlantı kurulamadı. Aşağıdaki linkten doğrudan Google Sheets üzerinden erişebilirsiniz:")
-        st.link_button("Google Sheets Üzerinden Aç ve İndir", GSHEET_XLSX_URL, use_container_width=True)
-    else:
-        col_act1, col_act2, col_act3 = st.columns([1.5, 1.5, 3])
-        with col_act1:
-            if st.button("Tümünü Seç", use_container_width=True):
-                for k in networks_dict.keys():
-                    st.session_state[f"chk_{k}"] = True
-                st.rerun()
-        with col_act2:
-            if st.button("Seçimleri Temizle", use_container_width=True):
-                for k in networks_dict.keys():
-                    st.session_state[f"chk_{k}"] = False
-                st.rerun()
-
-        st.markdown("<div style='height: 10px;'></div>", unsafe_allow_html=True)
-
-        secilen_networkler = {}
-        
-        for net_name, df_net in networks_dict.items():
-            chk_key = f"chk_{net_name}"
-            if chk_key not in st.session_state:
-                st.session_state[chk_key] = False
-
-            row_c1, row_c2 = st.columns([4, 1.5])
-            
-            with row_c1:
-                is_checked = st.checkbox(
-                    f"**{net_name}**  *( {len(df_net)} Satır Envanter • {len(df_net.columns)} Sütun )*",
-                    key=chk_key,
-                    value=st.session_state[chk_key]
-                )
-                if is_checked:
-                    secilen_networkler[net_name] = df_net
-
-            with row_c2:
-                single_excel = generate_custom_multi_network_excel({net_name: df_net})
-                st.download_button(
-                    label="Tek İndir",
-                    data=single_excel,
-                    file_name=f"{net_name}_Envanter_Listesi.xlsx",
-                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    key=f"dl_single_{net_name}",
-                    use_container_width=True
-                )
-
-        st.markdown("---")
-        
-        col_down1, col_down2 = st.columns([3, 2])
-        with col_down1:
-            st.markdown(f"##### Seçilen Network Sayısı: `{len(secilen_networkler)}` / `{len(networks_dict)}`")
-            if not secilen_networkler:
-                st.caption("İndirmek istediğiniz networklerin solundaki kutucukları işaretleyiniz.")
-            else:
-                secili_adlar = ", ".join(list(secilen_networkler.keys())[:4])
-                if len(secilen_networkler) > 4:
-                    secili_adlar += f" ve {len(secilen_networkler)-4} diğer..."
-                st.caption(f"Hazırlanan Sayfalar: **{secili_adlar}**")
-
-        with col_down2:
-            if secilen_networkler:
-                multi_excel_bytes = generate_custom_multi_network_excel(secilen_networkler)
-                dosya_adi = "Secilen_Networkler_Medya_Plani.xlsx" if len(secilen_networkler) > 1 else f"{list(secilen_networkler.keys())[0]}_Listesi.xlsx"
-                st.download_button(
-                    label="Seçilenleri Excel (.xlsx) İndir",
-                    data=multi_excel_bytes,
-                    file_name=dosya_adi,
-                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    type="primary",
-                    use_container_width=True
-                )
-
-elif st.session_state.active_tab == "teknik":
-    st.header("Teknik Bilgiler")
-    st.caption("Ünite referansları, yayın süreleri ve planlama metodolojisi")
-    t1, t2 = st.tabs(["Ünite referansları", "Hesaplama metodolojisi"])
-    with t1:
-        if df_gost is not None and not df_gost.empty:
-            ref = df_gost.copy()
-            ref["Standart Süre (Gün)"] = ref["Ünite"].map(sure_dict).fillna(7)
-            cities = st.multiselect("İl filtrele", sorted(ref["İl"].unique()))
-            units = st.multiselect("Ünite filtrele", sorted(ref["Ünite"].unique()))
-            if cities: ref = ref[ref["İl"].isin(cities)]
-            if units: ref = ref[ref["Ünite"].isin(units)]
-            st.dataframe(ref, use_container_width=True, hide_index=True)
-        st.subheader("Kreatif teslim özellikleri")
-        st.info("Baskı ölçüleri, piksel çözünürlüğü, dosya formatı ve spot süreleri henüz doğrulanmış bir teknik föyden eklenmedi. Mecra ve lokasyona göre değişebilir.")
-    with t2:
-        st.markdown("""
-**Toplam gösterim:** Günlük gösterim × adet × gün × konum endeksi / 100.
-
-**Dinamik frekans:** Baz frekans × (adet / network adedi)^0,55 × Excel endeksi × periyod^0,80.
-
-**Erişim (kişi):** Toplam gösterim / dinamik frekans.
-
-**TR GRP:** Toplam gösterim / Türkiye nüfusu × 100.
-
-**TR erişim %:** Tahmini erişim / Türkiye nüfusu × 100.
-
-Maksimum TR erişimi coğrafi nüfus kapsamasına dayalı bir üst potansiyel tahminidir; tekil ölçülmüş kampanya erişimi değildir. Model tahminleri gerçek ölçüm yerine geçmez.
-""")
-
-# --- 11. KURUMSAL DİPNOT (FOOTER) ---
-st.markdown("<div class='corporate-footer'>CAFAS verileri dikkate alınarak geliştirilmiştir.</div>", unsafe_allow_html=True)
+        header_fill = PatternFill(start_color="1E3A8A", end_color="1E3A8A", fill_type="solid

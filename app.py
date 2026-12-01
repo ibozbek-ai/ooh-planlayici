@@ -628,3 +628,132 @@ with d2:
 with d3:
     s_gun = st.number_input("9. Gün:", min_value=1, value=baz_gun, step=1, key="p_gun")
 with d4:
+    s_bf = st.number_input("10. Birim Fiyat (₺):", min_value=0.0, value=2500.0, step=100.0, format="%.2f", key="p_bf")
+with d5:
+    s_baski = st.number_input("12. Baskı Bütçesi (₺):", min_value=0.0, value=15000.0, step=500.0, format="%.2f", key="p_baski")
+
+s_bit = s_bas + timedelta(days=max(0, int(s_gun) - 1))
+kir_tutar = float(s_adet) * float(s_bf) * float(s_per)
+top_tutar = kir_tutar + float(s_baski)
+
+st.markdown(f"""
+<div class="budget-strip">
+    <div style="display:flex;flex-wrap:wrap;gap:24px;justify-content:space-between;align-items:center;">
+        <div>
+            <div style="font-size:12px;color:#38bdf8;font-weight:700;text-transform:uppercase;">7. Otomatik Bitiş Tarihi</div>
+            <div style="font-size:19px;font-weight:800;color:#ffffff;">{s_bas.strftime("%d.%m.%Y")} → <span style="color:#38bdf8;">{s_bit.strftime("%d.%m.%Y")}</span> ({int(s_gun)} Gün)</div>
+        </div>
+        <div>
+            <div style="font-size:12px;color:#6ee7b7;font-weight:700;text-transform:uppercase;">11. Kiralama Bütçesi (Adet × Birim Fiyat × Periyod)</div>
+            <div style="font-size:19px;font-weight:800;color:#fff;">{tr_tam_sayi(s_adet)} × {tr_ondalik(s_bf, 2)} ₺ × {format_periyod(s_per)} = <span style="color:#34d399;">{tr_ondalik(kir_tutar, 2)} ₺</span></div>
+        </div>
+        <div>
+            <div style="font-size:12px;color:#38bdf8;font-weight:700;text-transform:uppercase;">13. Toplam Bütçe (Kiralama + Baskı)</div>
+            <div style="font-size:22px;font-weight:800;color:#4ade80;">{tr_ondalik(top_tutar, 2)} ₺</div>
+        </div>
+    </div>
+</div>
+""", unsafe_allow_html=True)
+
+st.markdown('<div class="action-add-btn">', unsafe_allow_html=True)
+if st.button("➕ Plana Ekle", key="add_row_btn", use_container_width=True):
+    m_out = hesapla_satir_metrikleri(
+        il_adi=s_unite_il,
+        ana_unite=s_unite,
+        adet=s_adet,
+        periyod=s_per,
+        gun=s_gun,
+        birim_fiyat=s_bf,
+        baski_butce=s_baski,
+        endeks_yuzde=s_endeks
+    )
+    st.session_state.plan_rows.append({
+        "Mecra": s_mecra,
+        "Ünite": s_unite,
+        "Kullanım": s_kullanim,
+        "Ünite (İl/Bölge)": s_unite_il,
+        "Adet": int(s_adet),
+        "Başlangıç Tarihi": s_bas.strftime("%d.%m.%Y"),
+        "Bitiş Tarihi": s_bit.strftime("%d.%m.%Y"),
+        "Periyod": float(s_per),
+        "Gün": int(s_gun),
+        "Birim Fiyat": float(s_bf),
+        "Kiralama Bütçesi": m_out["Kiralama Bütçesi"],
+        "Baskı Bütçesi": m_out["Baskı Bütçesi"],
+        "Toplam Bütçe": m_out["Toplam Bütçe"],
+        "Toplam Gösterim": m_out["Toplam Gösterim"],
+        "Frekans": m_out["Frekans"],
+        "TR GRP": m_out["TR GRP"]
+    })
+    st.rerun()
+st.markdown("</div>", unsafe_allow_html=True)
+
+if st.session_state.plan_rows:
+    df_p = pd.DataFrame(st.session_state.plan_rows)
+    st.markdown("<div style='height:14px;'></div>", unsafe_allow_html=True)
+
+    m1, m2, m3, m4 = st.columns(4)
+    m1.metric("💰 Toplam Bütçe", f"{tr_ondalik(df_p['Toplam Bütçe'].sum(), 2)} ₺")
+    m2.metric("📊 Toplam Gösterim", tr_tam_sayi(df_p["Toplam Gösterim"].sum()))
+    m3.metric("🇹🇷 Toplam TR GRP", tr_ondalik(df_p["TR GRP"].sum(), 2))
+    k_il, k_er = hesapla_kapsama(df_p)
+    m4.metric("🌐 Kapsama / Erişim", f"{k_il} İl / %{tr_ondalik(k_er, 1)}")
+
+    body_rows = []
+    for _, r in df_p.iterrows():
+        body_rows.append(
+            f"<tr>"
+            f"<td>{r['Mecra']}</td><td><strong>{r['Ünite']}</strong></td><td>{r['Kullanım']}</td><td>{r['Ünite (İl/Bölge)']}</td>"
+            f"<td>{tr_tam_sayi(r['Adet'])}</td><td>{r['Başlangıç Tarihi']}</td><td>{r['Bitiş Tarihi']}</td>"
+            f"<td>{format_periyod(r['Periyod'])}</td><td>{tr_tam_sayi(r['Gün'])}</td>"
+            f"<td>{tr_ondalik(r['Birim Fiyat'], 2)} ₺</td><td>{tr_ondalik(r['Kiralama Bütçesi'], 2)} ₺</td>"
+            f"<td>{tr_ondalik(r['Baskı Bütçesi'], 2)} ₺</td>"
+            f"<td style='color:#4ade80;font-weight:800;'>{tr_ondalik(r['Toplam Bütçe'], 2)} ₺</td>"
+            f"<td>{tr_tam_sayi(r['Toplam Gösterim'])}</td><td>{tr_ondalik(r['Frekans'], 2)}</td>"
+            f"<td>{tr_ondalik(r['TR GRP'], 2)}</td>"
+            f"</tr>"
+        )
+
+    st.markdown(f"""
+    <div class="table-responsive-box">
+        <table class="custom-ooh-table">
+            <thead>
+                <tr>
+                    <th>Mecra</th><th>Ünite</th><th>Kullanım</th><th>Ünite (İl/Bölge)</th><th>Adet</th>
+                    <th>Başlangıç Tarihi</th><th>Bitiş Tarihi</th><th>Periyod</th><th>Gün</th>
+                    <th>Birim Fiyat</th><th>Kiralama Bütçesi</th><th>Baskı Bütçesi</th><th>Toplam Bütçe</th>
+                    <th>Toplam Gösterim</th><th>Frekans</th><th>TR GRP</th>
+                </tr>
+            </thead>
+            <tbody>{''.join(body_rows)}</tbody>
+        </table>
+    </div>
+    """, unsafe_allow_html=True)
+
+    b1, b2, b3, b4 = st.columns([1.2, 1.2, 1.5, 1.5])
+    with b1:
+        if st.button("↩️ Son Satırı Sil", use_container_width=True):
+            st.session_state.plan_rows.pop()
+            st.rerun()
+    with b2:
+        if st.button("🧹 Planı Temizle", use_container_width=True):
+            st.session_state.plan_rows = []
+            st.rerun()
+    with b3:
+        st.download_button(
+            "📄 HTML Rapor İndir",
+            data=generate_html(df_p, "OOH Medya Planı").encode("utf-8"),
+            file_name="OOH_Medya_Plani.html",
+            mime="text/html",
+            use_container_width=True
+        )
+    with b4:
+        st.download_button(
+            "📊 Formüllü Excel İndir",
+            data=generate_formula_excel(df_p, "OOH Medya Planı"),
+            file_name="OOH_Medya_Plani_Formullu.xlsx",
+            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            use_container_width=True
+        )
+
+st.markdown("<div class='corporate-footer'>📌 CAFAS verileri dikkate alınarak geliştirilmiştir.</div>", unsafe_allow_html=True)

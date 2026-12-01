@@ -372,4 +372,259 @@ try:
     df_env, nufus_dict, sure_dict, mecra_listesi, kullanim_listesi, TR_TOTAL_NUFUS = outdoor_excel_yukle()
 except Exception as e:
     st.error(f"OUTDOOR.xlsx okuma hatası: {e}")
-    df_env = pd.DataFrame(columns=["İl", "Kullanım", "Ü
+    df_env = pd.DataFrame(columns=["İl", "Kullanım", "Ünite", "Günlük Gösterim", "Frekans", "Network Adedi", "Endeks (%)"])
+    nufus_dict = {"Türkiye": 86920168.0, "Anadolu İlleri": 719000.0}
+    sure_dict = {"Billboard": 7.0, "Durak Raket CLP": 7.0}
+    mecra_listesi = ["Kentvizyon"]
+    kullanim_listesi = ["Poster"]
+    TR_TOTAL_NUFUS = 86920168.0
+
+# --- 4. HESAPLAMA MOTORU ---
+def get_il_nufusu(il_adi):
+    il_s = str(il_adi).strip()
+    if "starbuck" in il_s.lower():
+        return float(nufus_dict.get("Starbucks İlleri", 58150000.0))
+    if "macfit" in il_s.lower() or "mac fit" in il_s.lower():
+        return float(nufus_dict.get("MacFit İlleri", 52274000.0))
+    if "üni" in il_s.lower() or "uni" in il_s.lower():
+        return float(nufus_dict.get("Üni İlleri", 36462000.0))
+    if "anadolu" in il_s.lower():
+        v = float(nufus_dict.get("Anadolu İlleri", 719000.0))
+        return v if v > 0 else 719000.0
+    v = float(nufus_dict.get(il_s, 0.0))
+    if v <= 0:
+        v = float(nufus_dict.get("Anadolu İlleri", 719000.0))
+    return v if v > 0 else 719000.0
+
+def hesapla_satir_metrikleri(il_adi, ana_unite, adet, periyod, gun, birim_fiyat, baski_butce, endeks_yuzde):
+    m_row = df_env[(df_env["İl"] == il_adi) & (df_env["Ünite"] == ana_unite)]
+    if m_row.empty:
+        m_row = df_env[df_env["Ünite"] == ana_unite]
+
+    gunluk_gost = float(m_row["Günlük Gösterim"].values[0]) if not m_row.empty else 15000.0
+    baz_frekans = float(m_row["Frekans"].values[0]) if not m_row.empty else 10.0
+    network_adedi = float(m_row["Network Adedi"].values[0]) if not m_row.empty else 100.0
+
+    endeks_carpan = float(endeks_yuzde) / 100.0 if float(endeks_yuzde) > 0 else 1.0
+
+    if network_adedi > 0 and adet > 0 and periyod > 0:
+        frekans = baz_frekans * ((float(adet) / network_adedi) ** 0.55) * endeks_carpan * (float(periyod) ** 0.80)
+    else:
+        frekans = 0.0
+
+    toplam_gosterim = gunluk_gost * float(gun) * float(adet)
+    erisim_kisi = (toplam_gosterim / frekans) if frekans > 0 else 0.0
+    erisim_pct_tr = (erisim_kisi / TR_TOTAL_NUFUS) * 100.0
+    grp_tr = (toplam_gosterim / TR_TOTAL_NUFUS) * 100.0
+
+    kiralama_butcesi = float(adet) * float(birim_fiyat) * float(periyod)
+    baski_butcesi = float(baski_butce)
+    toplam_butce = kiralama_butcesi + baski_butcesi
+
+    return {
+        "Kiralama Bütçesi": round(kiralama_butcesi, 2),
+        "Baskı Bütçesi": round(baski_butcesi, 2),
+        "Toplam Bütçe": round(toplam_butce, 2),
+        "Toplam Gösterim": int(round(toplam_gosterim)),
+        "Frekans": round(frekans, 2),
+        "Erişim (Kişi)": int(round(erisim_kisi)),
+        "TR Erişim %": round(erisim_pct_tr, 2),
+        "TR GRP": round(grp_tr, 2)
+    }
+
+def hesapla_kapsama(df):
+    if df is None or df.empty or "Ünite (İl/Bölge)" not in df.columns:
+        return 0, 0.0
+    iller = {str(x).strip() for x in df["Ünite (İl/Bölge)"].dropna().unique() if str(x).strip()}
+    il_say = min(81, len(iller))
+    net_nuf = sum(get_il_nufusu(i) for i in iller)
+    maks_er = min(100.0, round((net_nuf / TR_TOTAL_NUFUS) * 100.0, 1))
+    return il_say, maks_er
+
+# --- 5. SESSION STATE ---
+if "plan_rows" not in st.session_state:
+    st.session_state.plan_rows = []
+
+# --- 6. YAN PANEL ---
+st.sidebar.markdown(f"**👤 Kullanıcı:** `{st.session_state.username}`")
+if st.sidebar.button("🚪 Çıkış Yap"):
+    st.session_state.logged_in = False
+    st.session_state.username = ""
+    st.rerun()
+
+st.sidebar.markdown("---")
+st.sidebar.subheader("⚙️ Hesaplama Ayarları")
+if st.sidebar.button("🔄 OUTDOOR.xlsx Yenile", use_container_width=True):
+    st.cache_data.clear()
+    st.rerun()
+
+genel_endeks_pct = st.sidebar.number_input(
+    "📈 Endeks Yüzdesi (%):",
+    min_value=1.0,
+    max_value=500.0,
+    value=100.0,
+    step=1.0,
+    help="Frekans formülünde (Endeks % / 100) olarak uygulanır."
+)
+
+st.sidebar.markdown("---")
+st.sidebar.caption("⚡ Geliştirici: İbrahim Özbek Arslan")
+
+# --- 7. FORMÜLLÜ EXCEL & HTML RAPOR ---
+# Excel'de 'Erişim (Kişi)' ve 'TR Erişim %' sütunları yer almaz.
+EXCEL_COLS = [
+    "Mecra", "Ünite", "Kullanım", "Ünite (İl/Bölge)", "Adet",
+    "Başlangıç Tarihi", "Bitiş Tarihi", "Periyod", "Gün",
+    "Birim Fiyat", "Kiralama Bütçesi", "Baskı Bütçesi", "Toplam Bütçe",
+    "Toplam Gösterim", "Frekans", "TR GRP"
+]
+
+def generate_formula_excel(df_exp, title):
+    out = io.BytesIO()
+    cols_present = [c for c in EXCEL_COLS if c in df_exp.columns]
+    df_clean = df_exp[cols_present].copy()
+
+    with pd.ExcelWriter(out, engine="openpyxl") as writer:
+        df_clean.to_excel(writer, sheet_name="Medya Planı", index=False)
+        wb = writer.book
+        ws = wb["Medya Planı"]
+
+        h_fill = PatternFill(start_color="1E3A8A", end_color="1E3A8A", fill_type="solid")
+        h_font = Font(name="Segoe UI", size=11, bold=True, color="38BDF8")
+        t_fill = PatternFill(start_color="172554", end_color="172554", fill_type="solid")
+        t_font = Font(name="Segoe UI", size=11, bold=True, color="38BDF8")
+        r_font = Font(name="Segoe UI", size=10, color="0F172A")
+        alt_fill = PatternFill(start_color="F1F5F9", end_color="F1F5F9", fill_type="solid")
+        center = Alignment(horizontal="center", vertical="center")
+        border = Border(
+            left=Side(style="thin", color="CBD5E1"),
+            right=Side(style="thin", color="CBD5E1"),
+            top=Side(style="thin", color="CBD5E1"),
+            bottom=Side(style="thin", color="CBD5E1")
+        )
+
+        headers = [c.value for c in ws[1]]
+        last_r = ws.max_row
+
+        def l_of(name):
+            return get_column_letter(headers.index(name) + 1) if name in headers else None
+
+        adet_l = l_of("Adet")
+        per_l = l_of("Periyod")
+        bf_l = l_of("Birim Fiyat")
+        kir_l = l_of("Kiralama Bütçesi")
+        bas_l = l_of("Baskı Bütçesi")
+
+        for r in range(2, last_r + 1):
+            for idx, h in enumerate(headers, start=1):
+                cell = ws.cell(row=r, column=idx)
+                cell.border = border
+                cell.font = r_font
+                cell.alignment = center
+                if r % 2 == 0:
+                    cell.fill = alt_fill
+
+                if h in ["Adet", "Gün", "Toplam Gösterim"]:
+                    cell.number_format = "#,##0"
+                elif h in ["Periyod", "Frekans", "TR GRP"]:
+                    cell.number_format = "#,##0.00"
+                elif h == "Kiralama Bütçesi" and adet_l and bf_l and per_l:
+                    cell.value = f"={adet_l}{r}*{bf_l}{r}*{per_l}{r}"
+                    cell.number_format = "#,##0 ₺"
+                elif h == "Toplam Bütçe" and kir_l and bas_l:
+                    cell.value = f"={kir_l}{r}+{bas_l}{r}"
+                    cell.number_format = "#,##0 ₺"
+                elif h in ["Birim Fiyat", "Baskı Bütçesi"]:
+                    cell.number_format = "#,##0 ₺"
+
+        for cell in ws[1]:
+            cell.fill = h_fill
+            cell.font = h_font
+            cell.alignment = center
+
+        tot_r = last_r + 1
+        ws.cell(row=tot_r, column=1, value="GENEL TOPLAM")
+        for idx, h in enumerate(headers, start=1):
+            cell = ws.cell(row=tot_r, column=idx)
+            cell.fill = t_fill
+            cell.font = t_font
+            cell.alignment = center
+            col_let = get_column_letter(idx)
+            if h in ["Adet", "Toplam Gösterim"]:
+                cell.value = f"=SUM({col_let}2:{col_let}{last_r})"
+                cell.number_format = "#,##0"
+            elif h == "TR GRP":
+                cell.value = f"=SUM({col_let}2:{col_let}{last_r})"
+                cell.number_format = "#,##0.00"
+            elif h in ["Kiralama Bütçesi", "Baskı Bütçesi", "Toplam Bütçe"]:
+                cell.value = f"=SUM({col_let}2:{col_let}{last_r})"
+                cell.number_format = "#,##0 ₺"
+
+        for col in ws.columns:
+            m_len = max(len(str(c.value or "")) for c in col)
+            ws.column_dimensions[get_column_letter(col[0].column)].width = max(m_len + 4, 14)
+
+    return out.getvalue()
+
+def generate_html(df_exp, title):
+    cols = [c for c in EXCEL_COLS if c in df_exp.columns]
+    ths = "".join([f"<th>{c}</th>" for c in cols])
+    trs = []
+    for _, r in df_exp.iterrows():
+        tds = []
+        for c in cols:
+            v = r[c]
+            if c in ["Adet", "Gün", "Toplam Gösterim"]:
+                tds.append(f"<td>{tr_tam_sayi(v)}</td>")
+            elif c in ["Periyod", "Frekans", "TR GRP"]:
+                tds.append(f"<td>{tr_ondalik(v, 2)}</td>")
+            elif c in ["Birim Fiyat", "Kiralama Bütçesi", "Baskı Bütçesi", "Toplam Bütçe"]:
+                tds.append(f"<td>{tr_ondalik(v, 2)} ₺</td>")
+            else:
+                tds.append(f"<td>{v}</td>")
+        trs.append("<tr>" + "".join(tds) + "</tr>")
+    return f"""<!DOCTYPE html><html lang="tr"><head><meta charset="UTF-8"><title>{title}</title>
+    <style>body{{background:#030712;color:#f8fafc;font-family:'Outfit',sans-serif;padding:24px;}}
+    table{{width:100%;border-collapse:collapse;font-size:13px;}}th{{background:#1e3a8a;color:#38bdf8;padding:10px;border:1px solid #3b82f6;}}
+    td{{padding:9px;border:1px solid #1e3a8a;text-align:center;}}</style></head>
+    <body><h2>{title}</h2><table><thead><tr>{ths}</tr></thead><tbody>{''.join(trs)}</tbody></table></body></html>"""
+
+# --- 8. ÜST BAŞLIK ---
+st.markdown("""
+<div class="app-header">
+    <h1>⚡ OOH PLANLAMA & SİMÜLASYON MERKEZİ</h1>
+</div>
+""", unsafe_allow_html=True)
+
+# --- 9. PLANLAMA & SİMÜLASYON EKRANI ---
+st.markdown("<h4 style='color:#38bdf8;font-weight:700;margin-bottom:8px;'>📝 MEDYA PLANI SATIRI EKLE</h4>", unsafe_allow_html=True)
+
+c1, c2, c3, c4, c5, c6 = st.columns([1.8, 2.0, 1.4, 2.0, 1.1, 1.4])
+with c1:
+    s_mecra = st.selectbox("1. Mecra:", mecra_listesi, key="p_mecra")
+with c2:
+    uniteler_all = sorted(df_env["Ünite"].dropna().unique().tolist()) if not df_env.empty else ["Billboard"]
+    s_unite = st.selectbox("2. Ünite:", uniteler_all, key="p_unite")
+with c3:
+    s_kullanim = st.selectbox("3. Kullanım:", kullanim_listesi, key="p_kullanim")
+with c4:
+    il_opts = sorted(df_env[df_env["Ünite"] == s_unite]["İl"].dropna().unique().tolist()) if not df_env.empty else ["İstanbul"]
+    if not il_opts and not df_env.empty:
+        il_opts = sorted(df_env["İl"].dropna().unique().tolist())
+    s_unite_il = st.selectbox("4. Ünite (İl / Bölge):", il_opts or ["İstanbul"], key="p_unite_il")
+with c5:
+    s_adet = st.number_input("5. Adet:", min_value=1, value=50, step=1, key="p_adet")
+with c6:
+    s_endeks = st.number_input("Endeks (%):", min_value=1.0, max_value=500.0, value=float(genel_endeks_pct), step=1.0, key="p_endeks")
+
+baz_gun = int(round(sure_dict.get(s_unite, 7.0)))
+
+# Başlangıç Tarihi seçilince Bitiş Tarihi otomatik 'Gün' süresine göre hesaplanır; manuel bitiş tarihi seçilmez.
+d1, d2, d3, d4, d5 = st.columns([1.8, 1.3, 1.3, 1.8, 1.8])
+with d1:
+    s_bas = st.date_input("6. Başlangıç Tarihi:", value=date(2026, 12, 1), key="p_bas")
+with d2:
+    s_per = st.number_input("8. Periyod:", min_value=0.1, max_value=52.0, value=1.0, step=0.5, key="p_per")
+with d3:
+    s_gun = st.number_input("9. Gün:", min_value=1, value=baz_gun, step=1, key="p_gun")
+with d4:
